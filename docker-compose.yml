@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  # RTMP + HLS streaming server
+  nginx-rtmp:
+    image: alfg/nginx-rtmp
+    container_name: nginx-rtmp
+    ports:
+      - "1935:1935"   # RTMP ingest
+      - "8080:80"     # HLS playback
+    volumes:
+      - ./videos:/var/www/html
+    restart: unless-stopped
+
+  # Laravel API container
+  laravel-api:
+    build:
+      context: ./laravel-api
+      dockerfile: Dockerfile
+    container_name: laravel-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./laravel-api:/var/www/html
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - APP_KEY=base64:fpxrs/ElsXklNVdxqMBL684HzyuxUy6l5kIIoV8XxU8=
+      - APP_URL=http://localhost:8000
+      - DB_CONNECTION=mysql
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_DATABASE=laravel
+      - DB_USERNAME=laravel
+      - DB_PASSWORD=secret
+    depends_on:
+      - db
+      - nginx-rtmp
+    restart: unless-stopped
+    networks:
+      - streaming_net
+
+  # MySQL database
+  db:
+    image: mysql:8.0
+    container_name: laravel-db
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_DATABASE: laravel
+      MYSQL_USER: laravel
+      MYSQL_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - db_data:/var/lib/mysql
+    restart: unless-stopped
+    networks:
+      - streaming_net
+
+networks:
+  streaming_net:
+    driver: bridge
+
+volumes:
+  db_data:
